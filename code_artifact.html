@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工作坊／課程時段預約系統</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- 載入 Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '"Inter"', 'sans-serif'],
+          },
+          colors: {
+            studio: {
+              bg: '#F8F7F4',        // 溫暖米白背景
+              card: '#FFFFFF',      // 純白卡片
+              indigo: '#2B3A55',    // 深靛藍主色
+              indigoHover: '#1E293B',
+              sage: '#4D7C6F',      // 鼠尾草綠輔色
+              sageLight: '#EBF3F0',
+              terracotta: '#D96B43',// 暖橘紅（已額滿/警示）
+              terracottaLight: '#FDF0EB',
+              sand: '#EBE8E1',      // 柔和暖灰邊框與底色
+              text: '#292929',
+              muted: '#6B7280',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #F8F7F4;
+      color: #292929;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 自訂捲軸樣式 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1EFEA;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    /* 卡片與按鈕微動畫 */
+    .day-cell {
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .day-cell:active {
+      transform: scale(0.96);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-studio-sage/20 selection:text-studio-indigo">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-white/90 backdrop-blur-md border-b border-studio-sand sticky top-0 z-30 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <!-- 品牌與標題 -->
+      <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-studio-indigo text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="calendar-heart" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold text-studio-indigo tracking-tight">工作坊／課程時段預約系統</h1>
+            <p class="text-xs text-studio-muted flex items-center gap-1.5">
+              <span id="syncIndicator" class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+              <span id="syncStatusText">正在連線至即時課表...</span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側功能按鈕：查詢我的預約 + 身分模式切換 -->
+      <div class="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+        <button id="btnOpenMyBookings" type="button"
+          class="px-3.5 py-2 rounded-xl text-sm font-medium text-studio-indigo bg-studio-bg hover:bg-studio-sand/70 border border-studio-sand transition flex items-center gap-1.5">
+          <i data-lucide="search" class="w-4 h-4"></i>
+          <span>查詢我的預約</span>
+        </button>
+
+        <!-- 身分切換器 -->
+        <div class="bg-studio-bg p-1 rounded-2xl border border-studio-sand flex items-center shadow-inner">
+          <button id="btnStudentMode" type="button"
+            class="px-3.5 py-1.5 rounded-xl text-sm font-semibold transition flex items-center gap-1.5 bg-studio-indigo text-white shadow-xs">
+            <i data-lucide="user-check" class="w-4 h-4"></i>
+            <span>學員預約</span>
+          </button>
+          <button id="btnTeacherMode" type="button"
+            class="px-3.5 py-1.5 rounded-xl text-sm font-semibold transition flex items-center gap-1.5 text-studio-muted hover:text-studio-indigo">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>老師管理</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區塊 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 統計總覽小卡與月份控制列 -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <!-- 統計總覽（佔 7 欄） -->
+      <div class="lg:col-span-7 grid grid-cols-3 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-studio-sand shadow-xs flex flex-col justify-between">
+          <div class="flex items-center justify-between text-studio-muted text-xs sm:text-sm font-medium">
+            <span>雙月開放時段</span>
+            <span class="p-1.5 rounded-lg bg-studio-indigo/10 text-studio-indigo">
+              <i data-lucide="clock" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="statTotalSlots" class="text-2xl sm:text-3xl font-bold text-studio-indigo">0</span>
+            <span class="text-xs text-studio-muted">堂課</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-studio-sand shadow-xs flex flex-col justify-between">
+          <div class="flex items-center justify-between text-studio-muted text-xs sm:text-sm font-medium">
+            <span>已預約人次</span>
+            <span class="p-1.5 rounded-lg bg-studio-terracottaLight text-studio-terracotta">
+              <i data-lucide="users" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="statBookedCount" class="text-2xl sm:text-3xl font-bold text-studio-terracotta">0</span>
+            <span class="text-xs text-studio-muted">人已報</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-studio-sand shadow-xs flex flex-col justify-between">
+          <div class="flex items-center justify-between text-studio-muted text-xs sm:text-sm font-medium">
+            <span>剩餘可報名額</span>
+            <span class="p-1.5 rounded-lg bg-studio-sageLight text-studio-sage">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="statAvailableSpots" class="text-2xl sm:text-3xl font-bold text-studio-sage">0</span>
+            <span class="text-xs text-studio-muted">個名額</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 雙月切換導覽與老師快捷功能（佔 5 欄） -->
+      <div class="lg:col-span-5 bg-white rounded-2xl p-4 border border-studio-sand shadow-xs flex flex-col justify-between gap-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-studio-sage">雙月課程行事曆</span>
+            <h2 id="monthRangeTitle" class="text-base sm:text-lg font-bold text-studio-indigo">2026年12月 — 2027年1月</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btnPrevMonth" type="button" title="上一個月"
+              class="p-2.5 rounded-xl bg-studio-bg hover:bg-studio-sand text-studio-indigo border border-studio-sand transition">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <button id="btnResetDefaultMonth" type="button"
+              class="px-3 py-2 rounded-xl text-xs font-semibold bg-studio-bg hover:bg-studio-sand text-studio-indigo border border-studio-sand transition">
+              回到預設雙月
+            </button>
+            <button id="btnNextMonth" type="button" title="下一個月"
+              class="p-2.5 rounded-xl bg-studio-bg hover:bg-studio-sand text-studio-indigo border border-studio-sand transition">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- 圖例說明 或 老師批次排課按鈕 -->
+        <div id="legendBar" class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-studio-sand/70 text-xs">
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1.5 text-studio-muted">
+              <span class="w-3 h-3 rounded-full bg-studio-sage inline-block"></span> 可預約
+            </span>
+            <span class="flex items-center gap-1.5 text-studio-muted">
+              <span class="w-3 h-3 rounded-full bg-studio-terracotta inline-block"></span> 已額滿
+            </span>
+            <span class="flex items-center gap-1.5 text-studio-muted">
+              <span class="w-3 h-3 rounded-full bg-gray-200 inline-block"></span> 未開放
+            </span>
+          </div>
+          <button id="btnOpenBatchModal" type="button"
+            class="hidden px-3 py-1.5 rounded-xl bg-studio-sage text-white font-semibold hover:opacity-95 transition flex items-center gap-1 shadow-xs">
+            <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+            <span>批次快速排課</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 老師模式提示橫幅（僅在老師模式顯示） -->
+    <div id="teacherBanner" class="hidden bg-studio-indigo text-white rounded-2xl px-4 py-3 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 animate-fade-in">
+      <div class="flex items-center gap-2.5">
+        <span class="p-1.5 rounded-xl bg-white/15">
+          <i data-lucide="settings-2" class="w-4 h-4"></i>
+        </span>
+        <p class="text-sm">
+          <strong class="font-semibold">老師管理模式已啟用：</strong>點選月曆上的任意日期即可新增上課時段、檢視學員名單或管理名額。
+        </p>
+      </div>
+      <button id="btnLogoutTeacher" type="button"
+        class="text-xs px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 transition font-medium self-end sm:self-auto">
+        鎖定並返回學員視角
+      </button>
+    </div>
+
+    <!-- 主工作區：左側雙月曆（8 欄） + 右側日期詳情與操作面板（4 欄） -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+      <!-- 雙月曆容器（本月 + 下個月並排，手機版上下堆疊） -->
+      <div class="xl:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- 月份 A（本月） -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-studio-sand shadow-xs">
+          <div class="flex items-center justify-between mb-4 pb-2 border-b border-studio-sand/70">
+            <h3 id="calTitle1" class="text-lg font-bold text-studio-indigo">2026年 12月</h3>
+            <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-studio-bg text-studio-muted">第一個月</span>
+          </div>
+          <!-- 星期標頭 -->
+          <div class="grid grid-cols-7 text-center text-xs font-semibold text-studio-muted mb-2">
+            <div class="text-studio-terracotta">日</div>
+            <div>一</div>
+            <div>二</div>
+            <div>三</div>
+            <div>四</div>
+            <div>五</div>
+            <div class="text-studio-sage">六</div>
+          </div>
+          <!-- 日期網格 1 -->
+          <div id="calGrid1" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+
+        <!-- 月份 B（下個月） -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-studio-sand shadow-xs">
+          <div class="flex items-center justify-between mb-4 pb-2 border-b border-studio-sand/70">
+            <h3 id="calTitle2" class="text-lg font-bold text-studio-indigo">2027年 1月</h3>
+            <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-studio-bg text-studio-muted">第二個月</span>
+          </div>
+          <!-- 星期標頭 -->
+          <div class="grid grid-cols-7 text-center text-xs font-semibold text-studio-muted mb-2">
+            <div class="text-studio-terracotta">日</div>
+            <div>一</div>
+            <div>二</div>
+            <div>三</div>
+            <div>四</div>
+            <div>五</div>
+            <div class="text-studio-sage">六</div>
+          </div>
+          <!-- 日期網格 2 -->
+          <div id="calGrid2" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- 右側詳細時段與預約／排課面板 -->
+      <aside id="detailPanel" class="xl:col-span-4 bg-white rounded-3xl p-5 sm:p-6 border border-studio-sand shadow-sm sticky top-24">
+        <!-- 面板標題 -->
+        <div class="flex items-start justify-between gap-2 pb-4 border-b border-studio-sand">
+          <div>
+            <span id="selectedDateWeekday" class="text-xs font-semibold text-studio-sage uppercase tracking-wider">請先從左側月曆選擇日期</span>
+            <h3 id="selectedDateHeading" class="text-xl font-bold text-studio-indigo mt-0.5">尚未選擇日期</h3>
+          </div>
+          <span id="selectedDateBadge" class="hidden px-3 py-1 rounded-full text-xs font-semibold"></span>
+        </div>
+
+        <!-- 動態內容容器 -->
+        <div id="panelBody" class="mt-4 space-y-4">
+          <!-- 預設空狀態提示 -->
+          <div class="py-10 text-center space-y-3">
+            <div class="w-14 h-14 rounded-2xl bg-studio-bg text-studio-muted mx-auto flex items-center justify-center">
+              <i data-lucide="mouse-pointer-click" class="w-7 h-7"></i>
+            </div>
+            <p class="text-sm font-medium text-studio-text">點擊月曆上有標記的日期</p>
+            <p class="text-xs text-studio-muted leading-relaxed max-w-xs mx-auto">
+              綠色標記代表該日有開放可預約的工作坊或課程時段；切換至「老師管理」可設定任意日期的課表。
+            </p>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <!-- 頁尾 -->
+  <footer class="mt-12 border-t border-studio-sand bg-white/60 py-5 text-center text-xs text-studio-muted">
+    <p>工作坊／課程時段預約系統 · 支援即時多人同步與雙月排程管理</p>
+  </footer>
+
+  <!-- ==================== 彈跳視窗（Modals） ==================== -->
+
+  <!-- 1. 老師模式密碼驗證視窗 -->
+  <div id="modalTeacherAuth" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border border-studio-sand animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-studio-indigo/10 text-studio-indigo flex items-center justify-center">
+            <i data-lucide="lock" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-lg font-bold text-studio-indigo">進入老師管理模式</h3>
+        </div>
+        <button type="button" data-close-modal="modalTeacherAuth" class="p-1.5 rounded-lg text-studio-muted hover:bg-studio-bg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-sm text-studio-muted mb-4">
+        請輸入管理員密碼以設定上課日期與檢視學員名單（測試預設密碼：<strong class="text-studio-indigo font-mono">1234</strong>）。
+      </p>
+      <form id="formTeacherAuth" class="space-y-4">
+        <div>
+          <input id="inputTeacherPassword" type="password" inputmode="numeric" placeholder="請輸入密碼（預設 1234）" required
+            class="w-full px-4 py-3 rounded-xl border border-studio-sand bg-studio-bg/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-studio-indigo text-base" />
+          <p id="teacherAuthError" class="hidden text-xs text-studio-terracotta mt-1.5 font-medium">密碼錯誤，請再試一次（提示：1234）</p>
+        </div>
+        <div class="flex gap-2.5">
+          <button type="button" data-close-modal="modalTeacherAuth"
+            class="flex-1 py-2.5 rounded-xl border border-studio-sand text-sm font-semibold text-studio-muted hover:bg-studio-bg transition">
+            取消
+          </button>
+          <button type="submit"
+            class="flex-1 py-2.5 rounded-xl bg-studio-indigo text-white text-sm font-semibold hover:bg-studio-indigoHover transition shadow-xs">
+            確認解鎖
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. 老師「批次快速排課」視窗 -->
+  <div id="modalBatchSchedule" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-studio-sand animate-fade-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-studio-sageLight text-studio-sage flex items-center justify-center">
+            <i data-lucide="calendar-plus" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-studio-indigo">批次快速排課</h3>
+            <p class="text-xs text-studio-muted">一鍵將固定時段套用到目前顯示的雙月日曆</p>
+          </div>
+        </div>
+        <button type="button" data-close-modal="modalBatchSchedule" class="p-1.5 rounded-lg text-studio-muted hover:bg-studio-bg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="formBatchSchedule" class="space-y-4">
+        <!-- 選擇星期幾 -->
+        <div>
+          <label class="block text-xs font-semibold text-studio-indigo mb-2">1. 選擇要排課的星期（可複選）</label>
+          <div class="grid grid-cols-7 gap-1.5 text-center">
+            <label class="cursor-pointer">
+              <input type="checkbox" name="batchWeekday" value="0" class="peer sr-only" />
+              <div class="py-2 rounded-xl border border-studio-sand text-xs font-semibold peer-checked:bg-studio-indigo peer-checked:text-white peer-checked:border-studio-indigo transition">日</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="checkbox" name="batchWeekday" value="1" class="peer sr-only" />
+              <div class="py-2 rounded-xl border border-studio-sand text-xs font-semibold peer-checked:bg-studio-indigo peer-checked:text-white peer-checked:border-studio-indigo transition">一</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="checkbox" name="batchWeekday" value="2" class="peer sr-only" />
+              <div class="py-2 rounded-xl border border-studio-sand text-xs font-semibold peer-checked:bg-studio-indigo peer-checked:text-white peer-checked:border-studio-indigo transition">二</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="checkbox" name="batchWeekday" value="3" class="peer sr-only" />
+              <div class="py-2 rounded-xl border border-studio-sand text-xs font-semibold peer-checked:bg-studio-indigo peer-checked:text-white peer-checked:border-studio-indigo transition">三</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="checkbox" name="batchWeekday" value="4" class="peer sr-only" />
+              <div class="py-2 rounded-xl border border-studio-sand text-xs font-semibold peer-checked:bg-studio-indigo peer-checked:text-white peer-checked:border-studio-indigo transition">四</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="checkbox" name="batchWeekday" value="5" class="peer sr-only" />
+              <div class="py-2 rounded-xl border border-studio-sand text-xs font-semibold peer-checked:bg-studio-indigo peer-checked:text-white peer-checked:border-studio-indigo transition">五</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="checkbox" name="batchWeekday" value="6" checked class="peer sr-only" />
+              <div class="py-2 rounded-xl border border-studio-sand text-xs font-semibold peer-checked:bg-studio-indigo peer-checked:text-white peer-checked:border-studio-indigo transition">六</div>
+            </label>
+          </div>
+        </div>
+
+        <!-- 選擇適用月份範圍 -->
+        <div>
+          <label class="block text-xs font-semibold text-studio-indigo mb-1.5">2. 套用月份範圍</label>
+          <select id="batchMonthScope" class="w-full px-3.5 py-2.5 rounded-xl border border-studio-sand bg-studio-bg/50 text-sm focus:outline-none focus:ring-2 focus:ring-studio-indigo">
+            <option value="both">目前顯示的兩個月（雙月全部套用）</option>
+            <option value="first">僅第一個月</option>
+            <option value="second">僅第二個月</option>
+          </select>
+        </div>
+
+        <!-- 時間設定 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-studio-indigo mb-1.5">開始時間</label>
+            <input id="batchStartTime" type="time" value="14:00" required
+              class="w-full px-3.5 py-2 rounded-xl border border-studio-sand bg-studio-bg/50 text-sm focus:outline-none focus:ring-2 focus:ring-studio-indigo" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-studio-indigo mb-1.5">結束時間</label>
+            <input id="batchEndTime" type="time" value="16:00" required
+              class="w-full px-3.5 py-2 rounded-xl border border-studio-sand bg-studio-bg/50 text-sm focus:outline-none focus:ring-2 focus:ring-studio-indigo" />
+          </div>
+        </div>
+
+        <!-- 人數上限與主題 -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-1">
+            <label class="block text-xs font-semibold text-studio-indigo mb-1.5">人數上限</label>
+            <input id="batchCapacity" type="number" min="1" max="30" value="4" required
+              class="w-full px-3.5 py-2 rounded-xl border border-studio-sand bg-studio-bg/50 text-sm focus:outline-none focus:ring-2 focus:ring-studio-indigo" />
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-studio-indigo mb-1.5">課程／工作坊主題</label>
+            <input id="batchTopic" type="text" value="週末手作與音樂體驗工作坊" placeholder="例如：一對一指導、小班工作坊" required
+              class="w-full px-3.5 py-2 rounded-xl border border-studio-sand bg-studio-bg/50 text-sm focus:outline-none focus:ring-2 focus:ring-studio-indigo" />
+          </div>
+        </div>
+
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" data-close-modal="modalBatchSchedule"
+            class="flex-1 py-2.5 rounded-xl border border-studio-sand text-sm font-semibold text-studio-muted hover:bg-studio-bg transition">
+            取消
+          </button>
+          <button type="submit" id="btnSubmitBatch"
+            class="flex-1 py-2.5 rounded-xl bg-studio-sage text-white text-sm font-semibold hover:opacity-95 transition shadow-xs">
+            立即建立排課
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. 預約成功憑證卡片視窗 -->
+  <div id="modalBookingVoucher" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-studio-sand animate-fade-in">
+      <!-- 頂部綠色成功視覺 -->
+      <div class="bg-studio-sage text-white p-6 text-center relative">
+        <div class="w-14 h-14 rounded-full bg-white/20 mx-auto flex items-center justify-center mb-3">
+          <i data-lucide="check-circle-2" class="w-8 h-8"></i>
+        </div>
+        <h3 class="text-xl font-bold">預約成功！名額已為您保留</h3>
+        <p class="text-xs text-white/85 mt-1">建議您截圖保存此預約憑證，方便日後核對</p>
+      </div>
+
+      <!-- 票券鋸齒分隔線視覺 -->
+      <div class="p-6 space-y-4 bg-studio-bg/40">
+        <div class="bg-white rounded-2xl p-4 border border-studio-sand space-y-3 shadow-2xs">
+          <div class="flex items-center justify-between border-b border-dashed border-studio-sand pb-2.5">
+            <span class="text-xs text-studio-muted">預約編號</span>
+            <span id="voucherCode" class="font-mono font-bold text-sm text-studio-indigo bg-studio-indigo/10 px-2.5 py-0.5 rounded-lg">#BK-0000</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <span class="block text-xs text-studio-muted">預約學員</span>
+              <span id="voucherName" class="font-semibold text-studio-text">—</span>
+            </div>
+            <div>
+              <span class="block text-xs text-studio-muted">聯絡電話 / WhatsApp</span>
+              <span id="voucherPhone" class="font-semibold text-studio-text">—</span>
+            </div>
+          </div>
+          <div class="pt-1 border-t border-studio-sand/60 space-y-1.5">
+            <div>
+              <span class="block text-xs text-studio-muted">上課日期與時段</span>
+              <span id="voucherDateTime" class="font-bold text-studio-sage text-base">—</span>
+            </div>
+            <div>
+              <span class="block text-xs text-studio-muted">課程主題</span>
+              <span id="voucherTopic" class="text-sm font-medium text-studio-indigo">—</span>
+            </div>
+            <div id="voucherNoteRow" class="hidden">
+              <span class="block text-xs text-studio-muted">學員備註</span>
+              <span id="voucherNote" class="text-xs text-studio-text">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex gap-2.5">
+          <button type="button" id="btnCopyVoucher"
+            class="flex-1 py-2.5 rounded-xl border border-studio-indigo text-studio-indigo text-sm font-semibold hover:bg-studio-indigo/5 transition flex items-center justify-center gap-1.5">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span>複製預約資訊</span>
+          </button>
+          <button type="button" data-close-modal="modalBookingVoucher"
+            class="flex-1 py-2.5 rounded-xl bg-studio-indigo text-white text-sm font-semibold hover:bg-studio-indigoHover transition">
+            完成並關閉
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 學員「查詢／取消我的預約」視窗 -->
+  <div id="modalMyBookings" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl border border-studio-sand animate-fade-in max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-studio-indigo/10 text-studio-indigo flex items-center justify-center">
+            <i data-lucide="ticket" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-studio-indigo">查詢或取消我的預約</h3>
+            <p class="text-xs text-studio-muted">輸入報名時填寫的電話號碼或 WhatsApp 查詢紀錄</p>
+          </div>
+        </div>
+        <button type="button" data-close-modal="modalMyBookings" class="p-1.5 rounded-lg text-studio-muted hover:bg-studio-bg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="formSearchBookings" class="flex gap-2 mb-4">
+        <input id="inputSearchPhone" type="text" placeholder="請輸入手機號碼（例如：012-3456789）" required
+          class="flex-1 px-4 py-2.5 rounded-xl border border-studio-sand bg-studio-bg/50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-studio-indigo" />
+        <button type="submit"
+          class="px-4 py-2.5 rounded-xl bg-studio-indigo text-white text-sm font-semibold hover:bg-studio-indigoHover transition shrink-0">
+          查詢紀錄
+        </button>
+      </form>
+
+      <div id="myBookingsResultList" class="flex-1 overflow-y-auto space-y-3 pr-1">
+        <div class="text-center py-8 text-xs text-studio-muted">
+          請輸入電話號碼後點擊「查詢紀錄」，即可檢視您的所有預約並辦理取消。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全域 Toast 通知訊息框（取代 alert） -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- ==================== JavaScript 與 Firebase 邏輯 ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      getDocs
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ---------------------------------------------------------
+    // 1. 應用程式狀態與全域變數設定
+    // ---------------------------------------------------------
+    const WEEKDAY_NAMES = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+    const TEACHER_PIN = '1234'; // 預設老師管理密碼
+
+    const state = {
+      mode: 'student',             // 'student' | 'teacher'
+      teacherUnlocked: false,
+      baseYear: 2026,              // 預設顯示 2026 年 12 月與 2027 年 1 月
+      baseMonth: 11,               // 0-indexed: 11 = 12月
+      selectedDate: null,          // 'YYYY-MM-DD'
+      selectedSlotId: null,        // 學員點選要預約的時段 ID
+      slots: [],                   // 從 Firestore 即時同步的所有課程時段
+      user: null,
+      db: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'workshop-booking-default',
+      seeded: false
+    };
+
+    // DOM 快取
+    const els = {
+      syncIndicator: document.getElementById('syncIndicator'),
+      syncStatusText: document.getElementById('syncStatusText'),
+      btnStudentMode: document.getElementById('btnStudentMode'),
+      btnTeacherMode: document.getElementById('btnTeacherMode'),
+      teacherBanner: document.getElementById('teacherBanner'),
+      btnLogoutTeacher: document.getElementById('btnLogoutTeacher'),
+      btnOpenBatchModal: document.getElementById('btnOpenBatchModal'),
+      statTotalSlots: document.getElementById('statTotalSlots'),
+      statBookedCount: document.getElementById('statBookedCount'),
+      statAvailableSpots: document.getElementById('statAvailableSpots'),
+      monthRangeTitle: document.getElementById('monthRangeTitle'),
+      calTitle1: document.getElementById('calTitle1'),
+      calTitle2: document.getElementById('calTitle2'),
+      calGrid1: document.getElementById('calGrid1'),
+      calGrid2: document.getElementById('calGrid2'),
+      selectedDateWeekday: document.getElementById('selectedDateWeekday'),
+      selectedDateHeading: document.getElementById('selectedDateHeading'),
+      selectedDateBadge: document.getElementById('selectedDateBadge'),
+      panelBody: document.getElementById('panelBody'),
+    };
+
+    // ---------------------------------------------------------
+    // 2. 工具函式（日期格式化、Toast 提示、Modal 控制）
+    // ---------------------------------------------------------
+    function pad2(num) {
+      return String(num).padStart(2, '0');
+    }
+
+    function formatDateStr(year, monthIndex, day) {
+      return `${year}-${pad2(monthIndex + 1)}-${pad2(day)}`;
+    }
+
+    function parseDateStr(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatChineseDate(dateStr) {
+      const dt = parseDateStr(dateStr);
+      const y = dt.getFullYear();
+      const m = dt.getMonth() + 1;
+      const d = dt.getDate();
+      const w = WEEKDAY_NAMES[dt.getDay()];
+      return {
+        full: `${y}年${m}月${d}日（${w}）`,
+        short: `${m}月${d}日`,
+        weekday: `${y}年 · ${w}`
+      };
+    }
+
+    function getSecondMonth(year, monthIndex) {
+      if (monthIndex === 11) {
+        return { year: year + 1, month: 0 };
+      }
+      return { year, month: monthIndex + 1 };
+    }
+
+    // 自訂 Toast 通知（替代 alert）
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const styles = {
+        success: 'bg-studio-sage text-white border-studio-sage',
+        error: 'bg-studio-terracotta text-white border-studio-terracotta',
+        info: 'bg-studio-indigo text-white border-studio-indigo'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg border text-sm font-medium flex items-center justify-between gap-3 animate-fade-in ${styles[type] || styles.info}`;
+      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3200);
+    }
+
+    function escapeHTML(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function openModal(modalId) {
+      const el = document.getElementById(modalId);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeModal(modalId) {
+      const el = document.getElementById(modalId);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    // 綁定所有關閉 Modal 按鈕與背景點擊
+    document.querySelectorAll('[data-close-modal]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
+    });
+    ['modalTeacherAuth', 'modalBatchSchedule', 'modalBookingVoucher', 'modalMyBookings'].forEach(id => {
+      const modal = document.getElementById(id);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal(id);
+      });
+    });
+
+    // ---------------------------------------------------------
+    // 3. Firebase 初始化與即時同步監聽
+    // ---------------------------------------------------------
+    function getSlotsCollectionRef() {
+      return collection(state.db, 'artifacts', state.appId, 'public', 'data', 'workshop_slots');
+    }
+
+    async function initFirebase() {
+      try {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        state.db = getFirestore(app);
+
+        // 遵守 RULE 3: 先執行並 await 驗證
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          state.user = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          state.user = cred.user;
+        }
+
+        els.syncIndicator.className = 'inline-block w-2 h-2 rounded-full bg-studio-sage';
+        els.syncStatusText.textContent = '即時課表已連線同步';
+
+        // 檢查是否需要初始化示範課程資料
+        await seedInitialDemoDataIfEmpty();
+
+        // 監聽公開課表集合（遵守 RULE 1 & RULE 2：不使用複雜 orderBy/where，改用前端排序）
+        onSnapshot(
+          getSlotsCollectionRef(),
+          (snapshot) => {
+            const list = [];
+            snapshot.forEach((docSnap) => {
+              list.push({ id: docSnap.id, ...docSnap.data() });
+            });
+            // 前端依日期與開始時間排序
+            list.sort((a, b) => {
+              if (a.date !== b.date) return a.date.localeCompare(b.date);
+              return (a.startTime || '').localeCompare(b.startTime || '');
+            });
+            state.slots = list;
+
+            // 若尚未選取日期，自動選取第一個有開放的日期方便展示
+            if (!state.selectedDate && list.length > 0) {
+              const firstInView = list.find(s => s.date.startsWith('2026-12') || s.date.startsWith('2027-01'));
+              if (firstInView) {
+                state.selectedDate = firstInView.date;
+              }
+            }
+
+            renderAll();
+          },
+          (error) => {
+            console.error('Firestore 監聽失敗:', error);
+            els.syncIndicator.className = 'inline-block w-2 h-2 rounded-full bg-studio-terracotta';
+            els.syncStatusText.textContent = '連線異常，請重新整理頁面';
+            showToast('資料庫連線發生錯誤，請檢查網路狀態', 'error');
+          }
+        );
+      } catch (err) {
+        console.error('Firebase 初始化錯誤:', err);
+        els.syncIndicator.className = 'inline-block w-2 h-2 rounded-full bg-studio-terracotta';
+        els.syncStatusText.textContent = '離線或設定異常';
+      }
+    }
+
+    // 若資料庫完全為空，自動建立幾個 2026年12月 與 2027年1月 的示範上課時段
+    async function seedInitialDemoDataIfEmpty() {
+      if (!state.user || state.seeded) return;
+      state.seeded = true;
+      try {
+        const colRef = getSlotsCollectionRef();
+        const existing = await getDocs(colRef);
+        if (!existing.empty) return;
+
+        const demoSlots = [
+          {
+            date: '2026-12-19',
+            startTime: '14:00',
+            endTime: '15:30',
+            capacity: 3,
+            topic: '聖誕主題手作與音樂工作坊',
+            bookings: [
+              { id: 'BK-2601', name: '陳思妤', phone: '012-7891234', note: '想體驗基礎節奏與和弦', createdAt: Date.now() - 86400000 }
+            ]
+          },
+          {
+            date: '2026-12-20',
+            startTime: '10:00',
+            endTime: '11:30',
+            capacity: 1,
+            topic: '一對一專屬曲目精修指導',
+            bookings: []
+          },
+          {
+            date: '2026-12-26',
+            startTime: '14:00',
+            endTime: '15:30',
+            capacity: 2,
+            topic: '年末成果交流小班課',
+            bookings: [
+              { id: 'BK-2602', name: '林宇軒', phone: '016-3344556', note: '', createdAt: Date.now() - 43200000 },
+              { id: 'BK-2603', name: '黃嘉琪', phone: '011-9988776', note: '自備樂譜', createdAt: Date.now() - 21600000 }
+            ]
+          },
+          {
+            date: '2027-01-09',
+            startTime: '10:30',
+            endTime: '12:00',
+            capacity: 4,
+            topic: '新年新曲目啟航工作坊',
+            bookings: []
+          },
+          {
+            date: '2027-01-16',
+            startTime: '14:00',
+            endTime: '15:30',
+            capacity: 2,
+            topic: '週末午後進階技巧班',
+            bookings: [
+              { id: 'BK-2701', name: '張家銘', phone: '017-5566778', note: '希望加強手指靈活度', createdAt: Date.now() - 10000000 }
+            ]
+          }
+        ];
+
+        for (const item of demoSlots) {
+          await addDoc(colRef, item);
+        }
+      } catch (e) {
+        console.warn('初始化示範資料略過:', e);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 4. 畫面渲染核心（統計、雙月曆、右側面板）
+    // ---------------------------------------------------------
+    function renderAll() {
+      renderHeaderAndStats();
+      renderDualCalendars();
+      renderDetailPanel();
+      lucide.createIcons();
+    }
+
+    function renderHeaderAndStats() {
+      const m1 = { year: state.baseYear, month: state.baseMonth };
+      const m2 = getSecondMonth(state.baseYear, state.baseMonth);
+
+      const prefix1 = `${m1.year}-${pad2(m1.month + 1)}`;
+      const prefix2 = `${m2.year}-${pad2(m2.month + 1)}`;
+
+      els.monthRangeTitle.textContent = `${m1.year}年${m1.month + 1}月 — ${m2.year}年${m2.month + 1}月`;
+      els.calTitle1.textContent = `${m1.year}年 ${m1.month + 1}月`;
+      els.calTitle2.textContent = `${m2.year}年 ${m2.month + 1}月`;
+
+      // 篩選目前雙月範圍內的時段統計
+      const visibleSlots = state.slots.filter(s => s.date.startsWith(prefix1) || s.date.startsWith(prefix2));
+      let totalSlots = visibleSlots.length;
+      let bookedCount = 0;
+      let availableSpots = 0;
+
+      visibleSlots.forEach(slot => {
+        const bLen = (slot.bookings || []).length;
+        const cap = Number(slot.capacity) || 1;
+        bookedCount += bLen;
+        availableSpots += Math.max(0, cap - bLen);
+      });
+
+      els.statTotalSlots.textContent = totalSlots;
+      els.statBookedCount.textContent = bookedCount;
+      els.statAvailableSpots.textContent = availableSpots;
+
+      // 切換按鈕外觀
+      if (state.mode === 'teacher') {
+        els.btnTeacherMode.className = 'px-3.5 py-1.5 rounded-xl text-sm font-semibold transition flex items-center gap-1.5 bg-studio-indigo text-white shadow-xs';
+        els.btnStudentMode.className = 'px-3.5 py-1.5 rounded-xl text-sm font-semibold transition flex items-center gap-1.5 text-studio-muted hover:text-studio-indigo';
+        els.teacherBanner.classList.remove('hidden');
+        els.btnOpenBatchModal.classList.remove('hidden');
+      } else {
+        els.btnStudentMode.className = 'px-3.5 py-1.5 rounded-xl text-sm font-semibold transition flex items-center gap-1.5 bg-studio-indigo text-white shadow-xs';
+        els.btnTeacherMode.className = 'px-3.5 py-1.5 rounded-xl text-sm font-semibold transition flex items-center gap-1.5 text-studio-muted hover:text-studio-indigo';
+        els.teacherBanner.classList.add('hidden');
+        els.btnOpenBatchModal.classList.add('hidden');
+      }
+    }
+
+    function renderDualCalendars() {
+      const m1 = { year: state.baseYear, month: state.baseMonth };
+      const m2 = getSecondMonth(state.baseYear, state.baseMonth);
+
+      renderSingleMonthGrid(els.calGrid1, m1.year, m1.month);
+      renderSingleMonthGrid(els.calGrid2, m2.year, m2.month);
+    }
+
+    function renderSingleMonthGrid(container, year, monthIndex) {
+      container.innerHTML = '';
+      const firstDayWeekday = new Date(year, monthIndex, 1).getDay(); // 0-6
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+
+      // 補齊月初空白格子
+      for (let i = 0; i < firstDayWeekday; i++) {
+        const emptyCell = document.createElement('div');
+        emptyCell.className = 'h-16 sm:h-20 rounded-2xl bg-studio-bg/30';
+        container.appendChild(emptyCell);
+      }
+
+      // 渲染每一天
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = formatDateStr(year, monthIndex, day);
+        const daySlots = state.slots.filter(s => s.date === dateStr);
+        const hasSlots = daySlots.length > 0;
+
+        let totalCap = 0;
+        let totalBooked = 0;
+        daySlots.forEach(s => {
+          totalCap += Number(s.capacity) || 1;
+          totalBooked += (s.bookings || []).length;
+        });
+        const remainingSpots = Math.max(0, totalCap - totalBooked);
+        const isFull = hasSlots && remainingSpots === 0;
+        const isSelected = state.selectedDate === dateStr;
+
+        // 決定學員是否可點擊
+        const clickable = state.mode === 'teacher' || hasSlots;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = !clickable;
+
+        // 樣式狀態判斷
+        let cellClasses = 'day-cell h-16 sm:h-20 rounded-2xl p-1.5 flex flex-col items-center justify-between border relative ';
+
+        if (!hasSlots) {
+          if (state.mode === 'teacher') {
+            cellClasses += 'bg-studio-bg/60 border-transparent hover:border-studio-indigo/40 hover:bg-white text-studio-muted cursor-pointer ';
+          } else {
+            cellClasses += 'bg-studio-bg/40 border-transparent text-gray-400 cursor-not-allowed ';
+          }
+        } else if (isFull) {
+          cellClasses += 'bg-studio-terracottaLight/80 border-studio-terracotta/40 text-studio-terracotta cursor-pointer hover:brightness-95 ';
+        } else {
+          cellClasses += 'bg-studio-sageLight border-studio-sage/40 text-studio-indigo cursor-pointer hover:bg-studio-sage/15 ';
+        }
+
+        if (isSelected) {
+          cellClasses += 'ring-2 ring-studio-indigo ring-offset-1 shadow-sm !border-studio-indigo ';
+        }
+
+        btn.className = cellClasses;
+
+        // 狀態標籤文字
+        let statusBadgeHTML = '';
+        if (!hasSlots) {
+          statusBadgeHTML = state.mode === 'teacher'
+            ? `<span class="text-[10px] text-gray-400">+ 排課</span>`
+            : `<span class="text-[10px] text-gray-300">—</span>`;
+        } else if (isFull) {
+          statusBadgeHTML = `<span class="px-1.5 py-0.5 rounded-md bg-studio-terracotta text-white text-[10px] font-bold leading-none">已額滿</span>`;
+        } else {
+          statusBadgeHTML = `<span class="px-1.5 py-0.5 rounded-md bg-studio-sage text-white text-[10px] font-semibold leading-none">剩 ${remainingSpots} 名</span>`;
+        }
+
+        btn.innerHTML = `
+          <span class="text-sm sm:text-base font-bold ${!hasSlots && state.mode === 'student' ? 'text-gray-400' : 'text-studio-indigo'}">${day}</span>
+          ${statusBadgeHTML}
+        `;
+
+        if (clickable) {
+          btn.addEventListener('click', () => {
+            state.selectedDate = dateStr;
+            state.selectedSlotId = null;
+            renderAll();
+            // 手機版自動平滑捲動至右側（下方）詳情面板
+            if (window.innerWidth < 1280) {
+              document.getElementById('detailPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          });
+        }
+
+        container.appendChild(btn);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 5. 右側面板渲染（依模式切換：學員預約視角 vs 老師排課視角）
+    // ---------------------------------------------------------
+    function renderDetailPanel() {
+      if (!state.selectedDate) {
+        els.selectedDateWeekday.textContent = '請先從左側月曆選擇日期';
+        els.selectedDateHeading.textContent = '尚未選擇日期';
+        els.selectedDateBadge.classList.add('hidden');
+        return;
+      }
+
+      const dateInfo = formatChineseDate(state.selectedDate);
+      const daySlots = state.slots.filter(s => s.date === state.selectedDate);
+
+      els.selectedDateWeekday.textContent = dateInfo.weekday;
+      els.selectedDateHeading.textContent = dateInfo.full;
+      els.selectedDateBadge.classList.remove('hidden');
+
+      if (daySlots.length === 0) {
+        els.selectedDateBadge.textContent = '尚無排課';
+        els.selectedDateBadge.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-studio-bg text-studio-muted';
+      } else {
+        const totalRem = daySlots.reduce((acc, s) => acc + Math.max(0, (Number(s.capacity) || 1) - (s.bookings || []).length), 0);
+        if (totalRem > 0) {
+          els.selectedDateBadge.textContent = `剩餘 ${totalRem} 個名額`;
+          els.selectedDateBadge.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-studio-sageLight text-studio-sage';
+        } else {
+          els.selectedDateBadge.textContent = '當日已額滿';
+          els.selectedDateBadge.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-studio-terracottaLight text-studio-terracotta';
+        }
+      }
+
+      if (state.mode === 'teacher') {
+        renderTeacherDayPanel(daySlots);
+      } else {
+        renderStudentDayPanel(daySlots);
+      }
+    }
+
+    // 5A. 學員預約模式面板
+    function renderStudentDayPanel(daySlots) {
+      if (daySlots.length === 0) {
+        els.panelBody.innerHTML = `
+          <div class="py-8 text-center space-y-2">
+            <p class="text-sm font-semibold text-studio-muted">此日期目前沒有開放課程</p>
+            <p class="text-xs text-studio-muted">請點選月曆上標示綠色「剩 X 名」的日期進行預約。</p>
+          </div>
+        `;
+        return;
+      }
+
+      // 若尚未選取具體時段，預設自動選中第一個還有名額的時段
+      if (!state.selectedSlotId || !daySlots.some(s => s.id === state.selectedSlotId)) {
+        const firstAvailable = daySlots.find(s => ((Number(s.capacity) || 1) - (s.bookings || []).length) > 0);
+        state.selectedSlotId = firstAvailable ? firstAvailable.id : null;
+      }
+
+      let slotsListHTML = `
+        <div class="space-y-2.5">
+          <label class="block text-xs font-semibold text-studio-indigo">1. 選擇上課時段</label>
+      `;
+
+      daySlots.forEach(slot => {
+        const cap = Number(slot.capacity) || 1;
+        const booked = (slot.bookings || []).length;
+        const rem = Math.max(0, cap - booked);
+        const isFull = rem === 0;
+        const isPicked = state.selectedSlotId === slot.id;
+
+        slotsListHTML += `
+          <button type="button" data-pick-slot="${slot.id}" ${isFull ? 'disabled' : ''}
+            class="w-full text-left p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 ${
+              isFull
+                ? 'bg-studio-bg/60 border-studio-sand opacity-65 cursor-not-allowed'
+                : isPicked
+                  ? 'bg-studio-sageLight/70 border-studio-sage ring-2 ring-studio-sage/30'
+                  : 'bg-white border-studio-sand hover:border-studio-sage cursor-pointer'
+            }">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-studio-indigo text-base">${escapeHTML(slot.startTime)} - ${escapeHTML(slot.endTime)}</span>
+                ${isFull
+                  ? '<span class="px-2 py-0.5 rounded-md bg-studio-terracotta text-white text-[11px] font-bold">已額滿</span>'
+                  : `<span class="px-2 py-0.5 rounded-md bg-studio-sage text-white text-[11px] font-semibold">剩 ${rem} / ${cap} 名</span>`
+                }
+              </div>
+              <p class="text-xs text-studio-muted">${escapeHTML(slot.topic || '工作坊／個別指導課程')}</p>
+            </div>
+            <div class="shrink-0">
+              ${isFull
+                ? '<i data-lucide="lock" class="w-4 h-4 text-studio-terracotta"></i>'
+                : isPicked
+                  ? '<i data-lucide="check-circle-2" class="w-5 h-5 text-studio-sage"></i>'
+                  : '<i data-lucide="circle" class="w-5 h-5 text-gray-300"></i>'
+              }
+            </div>
+          </button>
+        `;
+      });
+
+      slotsListHTML += `</div>`;
+
+      // 若有選中可預約的時段，顯示預約表單
+      const activeSlot = daySlots.find(s => s.id === state.selectedSlotId);
+      let bookingFormHTML = '';
+
+      if (activeSlot && ((Number(activeSlot.capacity) || 1) - (activeSlot.bookings || []).length) > 0) {
+        bookingFormHTML = `
+          <form id="formStudentBooking" class="pt-4 border-t border-studio-sand space-y-3.5 animate-fade-in">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold text-studio-indigo">2. 填寫學員預約資料</label>
+              <span class="text-[11px] text-studio-sage font-medium">已選：${escapeHTML(activeSlot.startTime)}-${escapeHTML(activeSlot.endTime)}</span>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-studio-text mb-1">學員姓名 <span class="text-studio-terracotta">*</span></label>
+              <input id="bookStudentName" type="text" required placeholder="請輸入您的姓名"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-studio-sand bg-studio-bg/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-studio-sage text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-studio-text mb-1">聯絡方式 / WhatsApp 或電話 <span class="text-studio-terracotta">*</span></label>
+              <input id="bookStudentPhone" type="tel" required placeholder="例如：012-3456789"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-studio-sand bg-studio-bg/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-studio-sage text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-studio-text mb-1">課程備註 / 想練習的曲目或內容（選填）</label>
+              <textarea id="bookStudentNote" rows="2" placeholder="例如：想練習某首曲子、初學體驗..."
+                class="w-full px-3.5 py-2 rounded-xl border border-studio-sand bg-studio-bg/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-studio-sage text-sm resize-none"></textarea>
+            </div>
+
+            <button type="submit" id="btnSubmitBooking"
+              class="w-full py-3 rounded-xl bg-studio-indigo text-white font-semibold text-sm hover:bg-studio-indigoHover transition shadow-sm flex items-center justify-center gap-2">
+              <i data-lucide="calendar-check" class="w-4 h-4"></i>
+              <span>確認送出預約</span>
+            </button>
+          </form>
+        `;
+      } else {
+        bookingFormHTML = `
+          <div class="p-4 rounded-2xl bg-studio-terracottaLight/70 border border-studio-terracotta/30 text-center space-y-1">
+            <p class="text-sm font-bold text-studio-terracotta">本日所有時段皆已額滿</p>
+            <p class="text-xs text-studio-muted">請點選月曆上其他綠色標記的日期進行預約。</p>
+          </div>
+        `;
+      }
+
+      els.panelBody.innerHTML = slotsListHTML + bookingFormHTML;
+
+      // 綁定時段切換點擊
+      els.panelBody.querySelectorAll('[data-pick-slot]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedSlotId = btn.getAttribute('data-pick-slot');
+          renderDetailPanel();
+          lucide.createIcons();
+        });
+      });
+
+      // 綁定學員預約送出事件
+      const form = document.getElementById('formStudentBooking');
+      if (form) {
+        form.addEventListener('submit', handleStudentBookingSubmit);
+      }
+    }
+
+    // 5B. 老師管理模式面板
+    function renderTeacherDayPanel(daySlots) {
+      let existingSlotsHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-studio-indigo">當日已排定時段 (${daySlots.length})</h4>
+          </div>
+      `;
+
+      if (daySlots.length === 0) {
+        existingSlotsHTML += `
+          <div class="p-4 rounded-2xl bg-studio-bg/70 border border-dashed border-studio-sand text-center text-xs text-studio-muted">
+            此日期尚未開放任何上課時段，請使用下方表單新增。
+          </div>
+        `;
+      } else {
+        daySlots.forEach(slot => {
+          const cap = Number(slot.capacity) || 1;
+          const bookings = slot.bookings || [];
+          const bookedCount = bookings.length;
+
+          let bookingsListHTML = '';
+          if (bookings.length > 0) {
+            bookingsListHTML = `<div class="mt-2.5 pt-2.5 border-t border-studio-sand/80 space-y-2">
+              <p class="text-[11px] font-semibold text-studio-muted">已報名學員名單：</p>
+            `;
+            bookings.forEach(b => {
+              bookingsListHTML += `
+                <div class="bg-studio-bg/80 rounded-xl p-2.5 text-xs flex items-start justify-between gap-2">
+                  <div class="space-y-0.5">
+                    <div class="font-bold text-studio-indigo flex items-center gap-1.5">
+                      <span>${escapeHTML(b.name)}</span>
+                      <span class="font-mono text-[10px] px-1.5 py-0.2 bg-white rounded border border-studio-sand text-studio-muted">${escapeHTML(b.id)}</span>
+                    </div>
+                    <div class="text-studio-sage font-medium">${escapeHTML(b.phone)}</div>
+                    ${b.note ? `<div class="text-studio-muted italic">備註：${escapeHTML(b.note)}</div>` : ''}
+                  </div>
+                  <button type="button" data-cancel-booking="${slot.id}|${b.id}" title="取消此學員預約並釋出名額"
+                    class="px-2 py-1 rounded-lg bg-white hover:bg-studio-terracotta hover:text-white text-studio-terracotta border border-studio-sand text-[11px] font-medium transition shrink-0">
+                    取消預約
+                  </button>
+                </div>
+              `;
+            });
+            bookingsListHTML += `</div>`;
+          }
+
+          existingSlotsHTML += `
+            <div class="p-3.5 rounded-2xl border border-studio-sand bg-white shadow-2xs">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-studio-indigo text-sm">${escapeHTML(slot.startTime)} - ${escapeHTML(slot.endTime)}</span>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                      bookedCount >= cap ? 'bg-studio-terracottaLight text-studio-terracotta' : 'bg-studio-sageLight text-studio-sage'
+                    }">
+                      已報 ${bookedCount} / ${cap} 人
+                    </span>
+                  </div>
+                  <p class="text-xs text-studio-muted mt-0.5">${escapeHTML(slot.topic || '工作坊／課程')}</p>
+                </div>
+                <button type="button" data-delete-slot="${slot.id}" title="刪除此上課時段"
+                  class="p-1.5 rounded-lg text-studio-muted hover:text-studio-terracotta hover:bg-studio-terracottaLight transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+              ${bookingsListHTML}
+            </div>
+          `;
+        });
+      }
+
+      existingSlotsHTML += `</div>`;
+
+      // 新增單日時段表單
+      const addSlotFormHTML = `
+        <form id="formAddSingleSlot" class="pt-4 border-t border-studio-sand space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-studio-sage flex items-center gap-1.5">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>新增此日上課時段</span>
+          </h4>
+
+          <!-- 快速時段預設按鈕 -->
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-preset-time="10:00|11:30" class="px-2.5 py-1 rounded-lg bg-studio-bg hover:bg-studio-sand text-[11px] font-medium text-studio-indigo transition">10:00-11:30</button>
+            <button type="button" data-preset-time="14:00|15:30" class="px-2.5 py-1 rounded-lg bg-studio-bg hover:bg-studio-sand text-[11px] font-medium text-studio-indigo transition">14:00-15:30</button>
+            <button type="button" data-preset-time="19:30|21:00" class="px-2.5 py-1 rounded-lg bg-studio-bg hover:bg-studio-sand text-[11px] font-medium text-studio-indigo transition">19:30-21:00</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-studio-muted mb-1">開始時間</label>
+              <input id="newSlotStart" type="time" value="14:00" required
+                class="w-full px-3 py-2 rounded-xl border border-studio-sand bg-studio-bg/50 text-sm focus:outline-none focus:ring-2 focus:ring-studio-indigo" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-studio-muted mb-1">結束時間</label>
+              <input id="newSlotEnd" type="time" value="15:30" required
+                class="w-full px-3 py-2 rounded-xl border border-studio-sand bg-studio-bg/50 text-sm focus:outline-none focus:ring-2 focus:ring-studio-indigo" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="col-span-1">
+              <label class="block text-[11px] font-semibold text-studio-muted mb-1">人數上限</label>
+              <input id="newSlotCap" type="number" min="1" max="30" value="1" required
+                class="w-full px-3 py-2 rounded-xl border border-studio-sand bg-studio-bg/50 text-sm focus:outline-none focus:ring-2 focus:ring-studio-indigo" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-[11px] font-semibold text-studio-muted mb-1">課程主題</label>
+              <input id="newSlotTopic" type="text" value="一對一／小班工作坊" required
+                class="w-full px-3 py-2 rounded-xl border border-studio-sand bg-studio-bg/50 text-sm focus:outline-none focus:ring-2 focus:ring-studio-indigo" />
+            </div>
+          </div>
+
+          <button type="submit"
+            class="w-full py-2.5 rounded-xl bg-studio-indigo text-white text-sm font-semibold hover:bg-studio-indigoHover transition shadow-xs flex items-center justify-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>開放此時段供學員預約</span>
+          </button>
+        </form>
+      `;
+
+      els.panelBody.innerHTML = existingSlotsHTML + addSlotFormHTML;
+
+      // 綁定快速時間填入
+      els.panelBody.querySelectorAll('[data-preset-time]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [s, e] = btn.getAttribute('data-preset-time').split('|');
+          document.getElementById('newSlotStart').value = s;
+          document.getElementById('newSlotEnd').value = e;
+        });
+      });
+
+      // 綁定新增單日時段
+      document.getElementById('formAddSingleSlot').addEventListener('submit', handleAddSingleSlot);
+
+      // 綁定刪除時段
+      els.panelBody.querySelectorAll('[data-delete-slot]').forEach(btn => {
+        btn.addEventListener('click', () => handleDeleteSlot(btn.getAttribute('data-delete-slot')));
+      });
+
+      // 綁定取消單筆學員預約
+      els.panelBody.querySelectorAll('[data-cancel-booking]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [slotId, bookingId] = btn.getAttribute('data-cancel-booking').split('|');
+          handleCancelBooking(slotId, bookingId, true);
+        });
+      });
+    }
+
+    // ---------------------------------------------------------
+    // 6. Firestore 資料寫入與業務邏輯操作
+    // ---------------------------------------------------------
+
+    // 6A. 學員送出預約
+    async function handleStudentBookingSubmit(e) {
+      e.preventDefault();
+      if (!state.user || !state.selectedSlotId) return;
+
+      const name = document.getElementById('bookStudentName').value.trim();
+      const phone = document.getElementById('bookStudentPhone').value.trim();
+      const note = document.getElementById('bookStudentNote').value.trim();
+
+      if (!name || !phone) {
+        showToast('請完整填寫姓名與聯絡方式', 'error');
+        return;
+      }
+
+      const targetSlot = state.slots.find(s => s.id === state.selectedSlotId);
+      if (!targetSlot) {
+        showToast('找不到該課程時段，請重新選擇', 'error');
+        return;
+      }
+
+      const cap = Number(targetSlot.capacity) || 1;
+      const currentBookings = Array.isArray(targetSlot.bookings) ? [...targetSlot.bookings] : [];
+
+      if (currentBookings.length >= cap) {
+        showToast('抱歉，此時段剛剛已額滿，請選擇其他時段！', 'error');
+        return;
+      }
+
+      const submitBtn = document.getElementById('btnSubmitBooking');
+      submitBtn.disabled = true;
+      submitBtn.textContent = '正在為您保留名額...';
+
+      try {
+        const bookingCode = 'BK-' + Math.floor(1000 + Math.random() * 9000);
+        const newBooking = {
+          id: bookingCode,
+          name,
+          phone,
+          note,
+          createdAt: Date.now()
+        };
+
+        currentBookings.push(newBooking);
+
+        const slotDocRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'workshop_slots', targetSlot.id);
+        await updateDoc(slotDocRef, { bookings: currentBookings });
+
+        // 填入並開啟「預約成功憑證卡片」
+        const dateInfo = formatChineseDate(targetSlot.date);
+        document.getElementById('voucherCode').textContent = `#${bookingCode}`;
+        document.getElementById('voucherName').textContent = name;
+        document.getElementById('voucherPhone').textContent = phone;
+        document.getElementById('voucherDateTime').textContent = `${dateInfo.full} ${targetSlot.startTime} - ${targetSlot.endTime}`;
+        document.getElementById('voucherTopic').textContent = targetSlot.topic || '工作坊／課程';
+
+        const noteRow = document.getElementById('voucherNoteRow');
+        if (note) {
+          document.getElementById('voucherNote').textContent = note;
+          noteRow.classList.remove('hidden');
+        } else {
+          noteRow.classList.add('hidden');
+        }
+
+        openModal('modalBookingVoucher');
+        showToast('預約成功！已為您鎖定名額', 'success');
+      } catch (err) {
+        console.error('預約失敗:', err);
+        showToast('送出預約時發生錯誤，請稍後再試', 'error');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+        }
+      }
+    }
+
+    // 6B. 老師新增單日時段
+    async function handleAddSingleSlot(e) {
+      e.preventDefault();
+      if (!state.user || !state.selectedDate) return;
+
+      const startTime = document.getElementById('newSlotStart').value;
+      const endTime = document.getElementById('newSlotEnd').value;
+      const capacity = Math.max(1, parseInt(document.getElementById('newSlotCap').value, 10) || 1);
+      const topic = document.getElementById('newSlotTopic').value.trim() || '工作坊／課程';
+
+      if (startTime >= endTime) {
+        showToast('結束時間必須晚於開始時間', 'error');
+        return;
+      }
+
+      try {
+        await addDoc(getSlotsCollectionRef(), {
+          date: state.selectedDate,
+          startTime,
+          endTime,
+          capacity,
+          topic,
+          bookings: []
+        });
+        showToast(`已成功開放 ${state.selectedDate} (${startTime}-${endTime})`, 'success');
+      } catch (err) {
+        console.error('新增時段失敗:', err);
+        showToast('新增時段失敗，請稍後再試', 'error');
+      }
+    }
+
+    // 6C. 老師批次快速排課
+    document.getElementById('formBatchSchedule').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.user) return;
+
+      const checkedWeekdays = Array.from(document.querySelectorAll('input[name="batchWeekday"]:checked')).map(cb => Number(cb.value));
+      if (checkedWeekdays.length === 0) {
+        showToast('請至少勾選一個星期幾', 'error');
+        return;
+      }
+
+      const scope = document.getElementById('batchMonthScope').value;
+      const startTime = document.getElementById('batchStartTime').value;
+      const endTime = document.getElementById('batchEndTime').value;
+      const capacity = Math.max(1, parseInt(document.getElementById('batchCapacity').value, 10) || 1);
+      const topic = document.getElementById('batchTopic').value.trim() || '工作坊課程';
+
+      if (startTime >= endTime) {
+        showToast('結束時間必須晚於開始時間', 'error');
+        return;
+      }
+
+      const m1 = { year: state.baseYear, month: state.baseMonth };
+      const m2 = getSecondMonth(state.baseYear, state.baseMonth);
+      const targetMonths = [];
+      if (scope === 'both' || scope === 'first') targetMonths.push(m1);
+      if (scope === 'both' || scope === 'second') targetMonths.push(m2);
+
+      const datesToCreate = [];
+      targetMonths.forEach(({ year, month }) => {
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dt = new Date(year, month, d);
+          if (checkedWeekdays.includes(dt.getDay())) {
+            datesToCreate.push(formatDateStr(year, month, d));
+          }
+        }
+      });
+
+      if (datesToCreate.length === 0) {
+        showToast('選定的範圍內沒有符合的日期', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnSubmitBatch');
+      btn.disabled = true;
+      btn.textContent = `正在建立 ${datesToCreate.length} 堂課...`;
+
+      try {
+        const colRef = getSlotsCollectionRef();
+        for (const dateStr of datesToCreate) {
+          await addDoc(colRef, {
+            date: dateStr,
+            startTime,
+            endTime,
+            capacity,
+            topic,
+            bookings: []
+          });
+        }
+        closeModal('modalBatchSchedule');
+        showToast(`批次排課完成！共新增 ${datesToCreate.length} 個上課時段`, 'success');
+      } catch (err) {
+        console.error('批次排課失敗:', err);
+        showToast('批次排課發生錯誤', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '立即建立排課';
+      }
+    });
+
+    // 6D. 老師刪除時段
+    async function handleDeleteSlot(slotId) {
+      if (!state.user) return;
+      const target = state.slots.find(s => s.id === slotId);
+      if (!target) return;
+
+      // 若已有學員預約，需二次確認（使用雙擊確認機制避免原生 confirm）
+      const hasBookings = (target.bookings || []).length > 0;
+      const btn = els.panelBody.querySelector(`[data-delete-slot="${slotId}"]`);
+      if (hasBookings && btn && !btn.dataset.confirmed) {
+        btn.dataset.confirmed = 'true';
+        btn.classList.add('bg-studio-terracotta', 'text-white');
+        showToast('此時段已有學員報名！請再點一次垃圾桶圖示確認刪除', 'error');
+        setTimeout(() => {
+          if (btn) {
+            delete btn.dataset.confirmed;
+            btn.classList.remove('bg-studio-terracotta', 'text-white');
+          }
+        }, 4000);
+        return;
+      }
+
+      try {
+        await deleteDoc(doc(state.db, 'artifacts', state.appId, 'public', 'data', 'workshop_slots', slotId));
+        showToast('已刪除此上課時段', 'info');
+      } catch (err) {
+        console.error('刪除失敗:', err);
+        showToast('刪除時段失敗', 'error');
+      }
+    }
+
+    // 6E. 取消單筆預約（老師或學員自助取消）
+    async function handleCancelBooking(slotId, bookingId, isTeacherAction = false) {
+      if (!state.user) return;
+      const targetSlot = state.slots.find(s => s.id === slotId);
+      if (!targetSlot) return;
+
+      const updatedBookings = (targetSlot.bookings || []).filter(b => b.id !== bookingId);
+      try {
+        await updateDoc(
+          doc(state.db, 'artifacts', state.appId, 'public', 'data', 'workshop_slots', slotId),
+          { bookings: updatedBookings }
+        );
+        showToast(isTeacherAction ? '已移除該學員預約並釋出名額' : '您的預約已取消，名額已釋出', 'success');
+      } catch (err) {
+        console.error('取消預約失敗:', err);
+        showToast('取消預約時發生錯誤', 'error');
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 7. 導覽互動：身分切換、月份切換、查詢我的預約、複製憑證
+    // ---------------------------------------------------------
+    els.btnStudentMode.addEventListener('click', () => {
+      state.mode = 'student';
+      renderAll();
+    });
+
+    els.btnTeacherMode.addEventListener('click', () => {
+      if (state.teacherUnlocked) {
+        state.mode = 'teacher';
+        renderAll();
+      } else {
+        document.getElementById('inputTeacherPassword').value = '';
+        document.getElementById('teacherAuthError').classList.add('hidden');
+        openModal('modalTeacherAuth');
+        setTimeout(() => document.getElementById('inputTeacherPassword').focus(), 100);
+      }
+    });
+
+    document.getElementById('formTeacherAuth').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const pwd = document.getElementById('inputTeacherPassword').value.trim();
+      if (pwd === TEACHER_PIN) {
+        state.teacherUnlocked = true;
+        state.mode = 'teacher';
+        closeModal('modalTeacherAuth');
+        showToast('已進入老師管理模式', 'success');
+        renderAll();
+      } else {
+        document.getElementById('teacherAuthError').classList.remove('hidden');
+      }
+    });
+
+    els.btnLogoutTeacher.addEventListener('click', () => {
+      state.teacherUnlocked = false;
+      state.mode = 'student';
+      showToast('已鎖定管理權限並切回學員視角', 'info');
+      renderAll();
+    });
+
+    els.btnOpenBatchModal.addEventListener('click', () => openModal('modalBatchSchedule'));
+
+    // 切換前後月份
+    document.getElementById('btnPrevMonth').addEventListener('click', () => {
+      if (state.baseMonth === 0) {
+        state.baseYear -= 1;
+        state.baseMonth = 11;
+      } else {
+        state.baseMonth -= 1;
+      }
+      renderAll();
+    });
+
+    document.getElementById('btnNextMonth').addEventListener('click', () => {
+      if (state.baseMonth === 11) {
+        state.baseYear += 1;
+        state.baseMonth = 0;
+      } else {
+        state.baseMonth += 1;
+      }
+      renderAll();
+    });
+
+    document.getElementById('btnResetDefaultMonth').addEventListener('click', () => {
+      state.baseYear = 2026;
+      state.baseMonth = 11; // 2026年12月 與 2027年1月
+      renderAll();
+    });
+
+    // 複製預約憑證文字（使用 execCommand 相容 iFrame）
+    document.getElementById('btnCopyVoucher').addEventListener('click', () => {
+      const code = document.getElementById('voucherCode').textContent;
+      const name = document.getElementById('voucherName').textContent;
+      const dt = document.getElementById('voucherDateTime').textContent;
+      const topic = document.getElementById('voucherTopic').textContent;
+      const text = `【工作坊／課程預約憑證】\n預約編號：${code}\n預約學員：${name}\n上課時間：${dt}\n課程主題：${topic}`;
+
+      const tempArea = document.createElement('textarea');
+      tempArea.value = text;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製預約憑證內容至剪貼簿！', 'success');
+      } catch (err) {
+        showToast('複製失敗，請直接截圖保存畫面', 'error');
+      }
+      document.body.removeChild(tempArea);
+    });
+
+    // 學員查詢／取消我的預約
+    document.getElementById('btnOpenMyBookings').addEventListener('click', () => {
+      openModal('modalMyBookings');
+      setTimeout(() => document.getElementById('inputSearchPhone').focus(), 100);
+    });
+
+    function renderMyBookingsSearchResults(phoneQuery) {
+      const cleanQuery = phoneQuery.replace(/[\s-]/g, '');
+      const container = document.getElementById('myBookingsResultList');
+
+      if (!cleanQuery) return;
+
+      const matches = [];
+      state.slots.forEach(slot => {
+        (slot.bookings || []).forEach(b => {
+          const cleanPhone = (b.phone || '').replace(/[\s-]/g, '');
+          if (cleanPhone.includes(cleanQuery) || cleanQuery.includes(cleanPhone)) {
+            matches.push({ slot, booking: b });
+          }
+        });
+      });
+
+      if (matches.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 space-y-1">
+            <p class="text-sm font-semibold text-studio-text">查無符合「${escapeHTML(phoneQuery)}」的預約紀錄</p>
+            <p class="text-xs text-studio-muted">請確認輸入的手機號碼是否與報名時一致。</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+      matches.forEach(({ slot, booking }) => {
+        const dateInfo = formatChineseDate(slot.date);
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-2xl border border-studio-sand bg-studio-bg/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        card.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-studio-indigo text-white">${escapeHTML(booking.id)}</span>
+              <span class="font-bold text-sm text-studio-indigo">${escapeHTML(booking.name)}</span>
+            </div>
+            <p class="text-sm font-semibold text-studio-sage">${dateInfo.full} · ${escapeHTML(slot.startTime)}-${escapeHTML(slot.endTime)}</p>
+            <p class="text-xs text-studio-muted">${escapeHTML(slot.topic || '工作坊／課程')}</p>
+          </div>
+          <button type="button" class="btn-self-cancel px-3.5 py-2 rounded-xl bg-white hover:bg-studio-terracotta hover:text-white text-studio-terracotta border border-studio-terracotta/40 text-xs font-semibold transition self-end sm:self-center shrink-0">
+            取消此預約
+          </button>
+        `;
+
+        const cancelBtn = card.querySelector('.btn-self-cancel');
+        cancelBtn.addEventListener('click', async () => {
+          if (!cancelBtn.dataset.confirmed) {
+            cancelBtn.dataset.confirmed = 'true';
+            cancelBtn.textContent = '確定取消？再按一次';
+            cancelBtn.classList.add('bg-studio-terracotta', 'text-white');
+            return;
+          }
+          await handleCancelBooking(slot.id, booking.id, false);
+          renderMyBookingsSearchResults(phoneQuery);
+        });
+
+        container.appendChild(card);
+      });
+    }
+
+    document.getElementById('formSearchBookings').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = document.getElementById('inputSearchPhone').value.trim();
+      renderMyBookingsSearchResults(q);
+    });
+
+    // ---------------------------------------------------------
+    // 8. 啟動應用程式
+    // ---------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+      initFirebase();
+    });
+  </script>
+</body>
+</html>
