@@ -564,7 +564,7 @@
           <label for="inputCancelPin" class="block text-xs font-semibold text-studio-indigo mb-1.5">
             请输入预约时设定的 6 位数密码 <span class="text-studio-terracotta">*</span>
           </label>
-          <input id="inputCancelPin" name="cancelPin" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" required placeholder="输入 6 位数字密码"
+          <input id="inputCancelPin" name="cancelPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="输入 6 位数字（例如 123456）"
             class="w-full px-4 py-2.5 rounded-xl border border-studio-sand bg-studio-bg/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-studio-terracotta text-sm tracking-widest" />
           <p id="cancelPinError" class="hidden text-xs text-studio-terracotta mt-1.5 font-medium"></p>
         </div>
@@ -1087,8 +1087,8 @@
               </div>
 
               <div>
-                <label for="bookStudentPin" class="block text-xs font-medium text-studio-text mb-1">自订 6 位数管理密码（用于查询／取消预约） <span class="text-studio-terracotta">*</span></label>
-                <input id="bookStudentPin" name="studentPin" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" required placeholder="请输入 6 位数字密码"
+                <label for="bookStudentPin" class="block text-xs font-medium text-studio-text mb-1">自定义 6 位数管理密码（用于查询／取消预约） <span class="text-studio-terracotta">*</span></label>
+                <input id="bookStudentPin" name="studentPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="请输入 6 位数字（例如 123456）"
                   class="w-full px-3.5 py-2.5 rounded-xl border border-studio-sand bg-studio-bg/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-studio-sage text-sm tracking-widest" />
                 <p class="text-[11px] text-studio-muted mt-1">仅限 6 位数字（0-9），日后取消预约需输入此密码。</p>
               </div>
@@ -1124,6 +1124,19 @@
             refreshIcons();
           });
         });
+
+        const pinInput = document.getElementById('bookStudentPin');
+        if (pinInput) {
+          pinInput.addEventListener('input', () => {
+            const cleaned = pinInput.value
+              .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+              .replace(/[^0-9]/g, '')
+              .slice(0, 6);
+            if (pinInput.value !== cleaned) {
+              pinInput.value = cleaned;
+            }
+          });
+        }
 
         const form = document.getElementById('formStudentBooking');
         if (form) {
@@ -1300,7 +1313,13 @@
         const name = document.getElementById('bookStudentName').value.trim();
         const phoneRaw = document.getElementById('bookStudentPhone').value.trim();
         const cleanPhone = normalizePhone(phoneRaw);
-        const pin = document.getElementById('bookStudentPin').value.trim();
+        const rawPinInput = document.getElementById('bookStudentPin').value.trim();
+        const pin = rawPinInput
+          .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+          .replace(/[^0-9]/g, '');
+        if (pin !== rawPinInput) {
+          document.getElementById('bookStudentPin').value = pin;
+        }
         const note = document.getElementById('bookStudentNote').value.trim();
 
         if (!name || !cleanPhone) {
@@ -1314,7 +1333,7 @@
         }
 
         if (!/^\d{6}$/.test(pin)) {
-          showToast('自订密码必须为 6 位数字（0-9）', 'error');
+          showToast('管理密码必须为 6 位数字（0-9）', 'error');
           return;
         }
 
@@ -1523,7 +1542,13 @@
         e.preventDefault();
         if (!state.pendingCancel) return;
 
-        const enteredPin = document.getElementById('inputCancelPin').value.trim();
+        const rawEnteredPin = document.getElementById('inputCancelPin').value.trim();
+        const enteredPin = rawEnteredPin
+          .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+          .replace(/[^0-9]/g, '');
+        if (enteredPin !== rawEnteredPin) {
+          document.getElementById('inputCancelPin').value = enteredPin;
+        }
         const errEl = document.getElementById('cancelPinError');
         const targetSlot = state.slots.find(s => s.id === state.pendingCancel.slotId);
         const targetBooking = targetSlot ? (targetSlot.bookings || []).find(b => b.id === state.pendingCancel.bookingId) : null;
