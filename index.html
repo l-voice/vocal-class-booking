@@ -733,6 +733,13 @@
       // ---------------------------------------------------------
       // 云端资料同步（Cloudflare Worker + KV）
       // ---------------------------------------------------------
+      function sortSlots(list) {
+        return [...(list || [])].sort((a, b) => {
+          if (a.date !== b.date) return String(a.date || '').localeCompare(String(b.date || ''));
+          return String(a.startTime || '').localeCompare(String(b.startTime || ''));
+        });
+      }
+
       const API_BASE = 'https://workshop-booking-api.leolim1993.workers.dev';
 
       async function apiPost(path, payload) {
