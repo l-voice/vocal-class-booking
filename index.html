@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>工作坊／課程時段預約系統</title>
+  <title>声乐课预约系统</title>
   <!-- 載入 Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- 載入 Google Fonts: Noto Sans TC & Inter -->
@@ -93,7 +93,7 @@
             <h1 class="text-lg sm:text-xl font-bold text-studio-indigo tracking-tight">工作坊／課程時段預約系統</h1>
             <p class="text-xs text-studio-muted flex items-center gap-1.5">
               <span id="syncIndicator" class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-              <span id="syncStatusText">正在連線至即時課表...</span>
+              <span id="syncStatusText">正在连线至即时课表...</span>
             </p>
           </div>
         </div>
@@ -104,7 +104,7 @@
         <button id="btnOpenMyBookings" type="button"
           class="px-3.5 py-2 rounded-xl text-sm font-medium text-studio-indigo bg-studio-bg hover:bg-studio-sand/70 border border-studio-sand transition flex items-center gap-1.5">
           <i data-lucide="search" class="w-4 h-4"></i>
-          <span>查詢我的預約</span>
+          <span>查询我的预约</span>
         </button>
 
         <!-- 身分切換器 -->
@@ -112,12 +112,12 @@
           <button id="btnStudentMode" type="button"
             class="px-3.5 py-1.5 rounded-xl text-sm font-semibold transition flex items-center gap-1.5 bg-studio-indigo text-white shadow-xs">
             <i data-lucide="user-check" class="w-4 h-4"></i>
-            <span>學員預約</span>
+            <span>学员预约</span>
           </button>
           <button id="btnTeacherMode" type="button"
             class="px-3.5 py-1.5 rounded-xl text-sm font-semibold transition flex items-center gap-1.5 text-studio-muted hover:text-studio-indigo">
             <i data-lucide="shield-check" class="w-4 h-4"></i>
-            <span>老師管理</span>
+            <span>老师管理</span>
           </button>
         </div>
       </div>
@@ -133,40 +133,40 @@
       <div class="lg:col-span-7 grid grid-cols-3 gap-3 sm:gap-4">
         <div class="bg-white rounded-2xl p-4 border border-studio-sand shadow-xs flex flex-col justify-between">
           <div class="flex items-center justify-between text-studio-muted text-xs sm:text-sm font-medium">
-            <span>雙月開放時段</span>
+            <span>目前开放时段</span>
             <span class="p-1.5 rounded-lg bg-studio-indigo/10 text-studio-indigo">
               <i data-lucide="clock" class="w-4 h-4"></i>
             </span>
           </div>
           <div class="mt-2 flex items-baseline gap-1.5">
             <span id="statTotalSlots" class="text-2xl sm:text-3xl font-bold text-studio-indigo">0</span>
-            <span class="text-xs text-studio-muted">堂課</span>
+            <span class="text-xs text-studio-muted">堂课</span>
           </div>
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-studio-sand shadow-xs flex flex-col justify-between">
           <div class="flex items-center justify-between text-studio-muted text-xs sm:text-sm font-medium">
-            <span>已預約人次</span>
+            <span>已预约人次</span>
             <span class="p-1.5 rounded-lg bg-studio-terracottaLight text-studio-terracotta">
               <i data-lucide="users" class="w-4 h-4"></i>
             </span>
           </div>
           <div class="mt-2 flex items-baseline gap-1.5">
             <span id="statBookedCount" class="text-2xl sm:text-3xl font-bold text-studio-terracotta">0</span>
-            <span class="text-xs text-studio-muted">人已報</span>
+            <span class="text-xs text-studio-muted">人已报</span>
           </div>
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-studio-sand shadow-xs flex flex-col justify-between">
           <div class="flex items-center justify-between text-studio-muted text-xs sm:text-sm font-medium">
-            <span>剩餘可報名額</span>
+            <span>剩余可报名额</span>
             <span class="p-1.5 rounded-lg bg-studio-sageLight text-studio-sage">
               <i data-lucide="sparkles" class="w-4 h-4"></i>
             </span>
           </div>
           <div class="mt-2 flex items-baseline gap-1.5">
             <span id="statAvailableSpots" class="text-2xl sm:text-3xl font-bold text-studio-sage">0</span>
-            <span class="text-xs text-studio-muted">個名額</span>
+            <span class="text-xs text-studio-muted">个名额</span>
           </div>
         </div>
       </div>
@@ -175,11 +175,11 @@
       <div class="lg:col-span-5 bg-white rounded-2xl p-4 border border-studio-sand shadow-xs flex flex-col justify-between gap-3">
         <div class="flex items-center justify-between">
           <div>
-            <span class="text-xs font-semibold uppercase tracking-wider text-studio-sage">雙月課程行事曆</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-studio-sage">课程行事历</span>
             <h2 id="monthRangeTitle" class="text-base sm:text-lg font-bold text-studio-indigo">2026年12月 — 2027年1月</h2>
           </div>
           <div class="flex items-center gap-1.5">
-            <button id="btnPrevMonth" type="button" title="上一個月"
+            <button id="btnPrevMonth" type="button" title="上一个月"
               class="p-2.5 rounded-xl bg-studio-bg hover:bg-studio-sand text-studio-indigo border border-studio-sand transition">
               <i data-lucide="chevron-left" class="w-4 h-4"></i>
             </button>
@@ -187,7 +187,7 @@
               class="px-3 py-2 rounded-xl text-xs font-semibold bg-studio-bg hover:bg-studio-sand text-studio-indigo border border-studio-sand transition">
               回到預設雙月
             </button>
-            <button id="btnNextMonth" type="button" title="下一個月"
+            <button id="btnNextMonth" type="button" title="下一个月"
               class="p-2.5 rounded-xl bg-studio-bg hover:bg-studio-sand text-studio-indigo border border-studio-sand transition">
               <i data-lucide="chevron-right" class="w-4 h-4"></i>
             </button>
@@ -198,19 +198,19 @@
         <div id="legendBar" class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-studio-sand/70 text-xs">
           <div class="flex items-center gap-3">
             <span class="flex items-center gap-1.5 text-studio-muted">
-              <span class="w-3 h-3 rounded-full bg-studio-sage inline-block"></span> 可預約
+              <span class="w-3 h-3 rounded-full bg-studio-sage inline-block"></span> 可预约
             </span>
             <span class="flex items-center gap-1.5 text-studio-muted">
-              <span class="w-3 h-3 rounded-full bg-studio-terracotta inline-block"></span> 已額滿
+              <span class="w-3 h-3 rounded-full bg-studio-terracotta inline-block"></span> 已满额
             </span>
             <span class="flex items-center gap-1.5 text-studio-muted">
-              <span class="w-3 h-3 rounded-full bg-gray-200 inline-block"></span> 未開放
+              <span class="w-3 h-3 rounded-full bg-gray-200 inline-block"></span> 未开放
             </span>
           </div>
           <button id="btnOpenBatchModal" type="button"
             class="hidden px-3 py-1.5 rounded-xl bg-studio-sage text-white font-semibold hover:opacity-95 transition flex items-center gap-1 shadow-xs">
             <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
-            <span>批次快速排課</span>
+            <span>批次快速排课</span>
           </button>
         </div>
       </div>
@@ -284,7 +284,7 @@
         <div class="flex items-start justify-between gap-2 pb-4 border-b border-studio-sand">
           <div>
             <span id="selectedDateWeekday" class="text-xs font-semibold text-studio-sage uppercase tracking-wider">請先從左側月曆選擇日期</span>
-            <h3 id="selectedDateHeading" class="text-xl font-bold text-studio-indigo mt-0.5">尚未選擇日期</h3>
+            <h3 id="selectedDateHeading" class="text-xl font-bold text-studio-indigo mt-0.5">尚未选择日期</h3>
           </div>
           <span id="selectedDateBadge" class="hidden px-3 py-1 rounded-full text-xs font-semibold"></span>
         </div>
@@ -296,7 +296,7 @@
             <div class="w-14 h-14 rounded-2xl bg-studio-bg text-studio-muted mx-auto flex items-center justify-center">
               <i data-lucide="mouse-pointer-click" class="w-7 h-7"></i>
             </div>
-            <p class="text-sm font-medium text-studio-text">點擊月曆上有標記的日期</p>
+            <p class="text-sm font-medium text-studio-text">点击月历上有标记的日期</p>
             <p class="text-xs text-studio-muted leading-relaxed max-w-xs mx-auto">
               綠色標記代表該日有開放可預約的工作坊或課程時段；切換至「老師管理」可設定任意日期的課表。
             </p>
@@ -321,20 +321,20 @@
           <div class="w-9 h-9 rounded-xl bg-studio-indigo/10 text-studio-indigo flex items-center justify-center">
             <i data-lucide="lock" class="w-5 h-5"></i>
           </div>
-          <h3 class="text-lg font-bold text-studio-indigo">進入老師管理模式</h3>
+          <h3 class="text-lg font-bold text-studio-indigo">进入老师管理模式</h3>
         </div>
         <button type="button" data-close-modal="modalTeacherAuth" class="p-1.5 rounded-lg text-studio-muted hover:bg-studio-bg">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
       <p class="text-sm text-studio-muted mb-4">
-        請輸入管理員密碼以設定上課日期與檢視學員名單（測試預設密碼：<strong class="text-studio-indigo font-mono">1234</strong>）。
+        请输入管理员密码以设定上课日期与检视学员名单（<strong class="text-studio-indigo font-mono">xxxxxx</strong>）。
       </p>
       <form id="formTeacherAuth" class="space-y-4">
         <div>
-          <input id="inputTeacherPassword" type="password" inputmode="numeric" placeholder="請輸入密碼（預設 1234）" required
+          <input id="inputTeacherPassword" type="password" inputmode="numeric" placeholder="请输入密码" required
             class="w-full px-4 py-3 rounded-xl border border-studio-sand bg-studio-bg/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-studio-indigo text-base" />
-          <p id="teacherAuthError" class="hidden text-xs text-studio-terracotta mt-1.5 font-medium">密碼錯誤，請再試一次（提示：1234）</p>
+          <p id="teacherAuthError" class="hidden text-xs text-studio-terracotta mt-1.5 font-medium">密码错误，请再试一次</p>
         </div>
         <div class="flex gap-2.5">
           <button type="button" data-close-modal="modalTeacherAuth"
@@ -343,7 +343,7 @@
           </button>
           <button type="submit"
             class="flex-1 py-2.5 rounded-xl bg-studio-indigo text-white text-sm font-semibold hover:bg-studio-indigoHover transition shadow-xs">
-            確認解鎖
+            确认解锁
           </button>
         </div>
       </form>
@@ -573,7 +573,7 @@
     // 1. 應用程式狀態與全域變數設定
     // ---------------------------------------------------------
     const WEEKDAY_NAMES = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
-    const TEACHER_PIN = '1234'; // 預設老師管理密碼
+    const TEACHER_PIN = '7713615'; // 預設老師管理密碼
 
     const state = {
       mode: 'student',             // 'student' | 'teacher'
